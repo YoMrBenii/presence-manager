@@ -4,11 +4,15 @@ A Mac app for saving Discord rich presence profiles and switching between them.
 
 ## Get the app
 
-Push this folder to a GitHub repository. The **Mac app** workflow builds a DMG for Apple Silicon and Intel, found under Actions, in the finished run, as `Presence-Manager-mac`. Pushing a tag such as `v1.0.0` also publishes it as a release.
+Download the DMG from the repository's Releases page, open it and drag the app into Applications. It runs on Apple Silicon and Intel Macs with macOS 11 or newer.
 
 The app is not signed with an Apple developer account, so macOS blocks it the first time. Try to open it once, then go to System Settings, Privacy & Security and choose **Open Anyway**.
 
-To build it on a Mac instead, install [Rust](https://rustup.rs) and run `bash scripts/bundle-mac.sh`.
+## Build it
+
+Every push builds the app on a Mac, runs the tests and tries the app with a stand-in for Discord (`scripts/check-mac.py`). To publish a new version, change `version` in `Cargo.toml`, build once so `Cargo.lock` follows, and push a tag with the same number, such as `v1.0.1`.
+
+To build it on a Mac yourself, install [Rust](https://rustup.rs) and run `bash scripts/bundle-mac.sh`.
 
 ## Use it
 

@@ -53,11 +53,13 @@ fn main() -> eframe::Result {
         .with_title("Presence Manager")
         .with_inner_size([1120.0, 760.0])
         .with_min_inner_size([1040.0, 520.0]);
-    // On a Mac the icon comes from the app bundle.
-    if !cfg!(target_os = "macos") {
+    // An empty icon keeps the one from the app bundle on a Mac, none at all would show egui's.
+    viewport = viewport.with_icon(if cfg!(target_os = "macos") {
+        IconData::default()
+    } else {
         let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"));
-        viewport = viewport.with_icon(icon.expect("the icon is a valid PNG"));
-    }
+        icon.expect("the icon is a valid PNG")
+    });
     eframe::run_native(
         "Presence Manager",
         eframe::NativeOptions { viewport, ..Default::default() },
@@ -615,7 +617,7 @@ impl Manager {
 
 impl eframe::App for Manager {
     /// Unlike `ui`, this also runs while the window is hidden.
-    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         if self.applied.is_some() && matches!(self.status.lock().unwrap().1, Status::Rejected(_)) {
             self.applied = None;
             self.store.active = None;
@@ -626,7 +628,14 @@ impl eframe::App for Manager {
             && ctx.input(|i| i.viewport().close_requested())
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            minimize(frame);
+        }
+        // Keeps the timer in the preview moving. A hidden window has to ask as well,
+        // or it would come back showing an old picture.
+        let hidden = ctx
+            .input(|i| i.viewport().minimized == Some(true) || i.viewport().occluded == Some(true));
+        if self.applied.is_some() || hidden {
+            ctx.request_repaint_after(Duration::from_millis(500));
         }
         // Wait for a pause in typing before saving or looking anything up.
         if self.last_edit.elapsed() < Duration::from_millis(500) {
@@ -637,10 +646,10 @@ impl eframe::App for Manager {
         }
     }
 
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if ctx.input_mut(|i| i.consume_shortcut(&MINIMIZE)) {
-            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            minimize(frame);
         }
 
         let before = self.store.clone();
@@ -666,14 +675,18 @@ impl eframe::App for Manager {
             // The preview is drawn before the editor, so draw it again with the change.
             ctx.request_repaint();
         }
-        // Keeps the timer in the preview moving.
-        if self.applied.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(500));
-        }
     }
 
     fn on_exit(&mut self) {
         self.save();
+    }
+}
+
+/// Not with `ViewportCommand::Minimized`: on a Mac egui then takes the window for
+/// minimized forever, and it stays frozen after coming back from the Dock.
+fn minimize(frame: &eframe::Frame) {
+    if let Some(window) = frame.winit_window() {
+        window.set_minimized(true);
     }
 }
 
